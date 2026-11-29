@@ -1,0 +1,21 @@
+# FatSecret MCP attached to a shared Caddy edge. It publishes no host ports:
+# the edge reaches this container over the external mcp-edge Docker network.
+services:
+  fatsecret:
+    build: .
+    image: fatsecret-mcp:latest
+    env_file: .env
+    environment:
+      PORT: "8000"
+    volumes:
+      - ./data:/home/app/.fatsecret-mcp
+    expose:
+      - "8000"
+    networks:
+      - mcp-edge
+    restart: unless-stopped
+
+networks:
+  mcp-edge:
+    external: true
+    name: mcp-edge

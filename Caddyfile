@@ -1,10 +1,8 @@
-# Only /<MCP_SECRET>/mcp reaches the server: remote MCP connectors (Claude.ai, ChatGPT)
-# can't send auth headers, so the secret path is the access control.
+# Only /<MCP_SECRET>/fatsecret/mcp reaches the server: remote MCP connectors
+# (Claude.ai, ChatGPT) cannot send auth headers, so the secret path is the
+# access control.
 {$DOMAIN} {
-	handle_path /{$MCP_SECRET}/fitdays/* {
-		reverse_proxy fitdays:8000
-	}
-	handle_path /{$MCP_SECRET}/* {
+	handle_path /{$MCP_SECRET}/fatsecret/* {
 		reverse_proxy mcp:8000
 	}
 	respond 404

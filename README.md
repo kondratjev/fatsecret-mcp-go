@@ -152,7 +152,7 @@ Verify with `claude mcp list`.
 Remote only — paste your self-hosted URL (`Settings → Connectors → Add`):
 
 ```
-https://<DOMAIN>/<MCP_SECRET>/mcp
+https://<DOMAIN>/<MCP_SECRET>/fatsecret/mcp
 ```
 
 ### OpenCode
@@ -185,7 +185,7 @@ Or point at your self-hosted server instead of a local binary:
   "mcp": {
     "fatsecret": {
       "type": "remote",
-      "url": "https://<DOMAIN>/<MCP_SECRET>/mcp",
+      "url": "https://<DOMAIN>/<MCP_SECRET>/fatsecret/mcp",
       "enabled": true
     }
   }
@@ -315,12 +315,36 @@ Run the server on your own machine or VPS and connect remote clients (Claude.ai,
    - `TZ` — time zone for the default diary "today" (e.g. `Europe/Moscow`)
    - `DOMAIN` — public host name (an IP works too, e.g. `203-0-113-5.sslip.io`)
    - `MCP_SECRET` — long random string: `openssl rand -hex 24`
-2. `docker network create mcp-edge 2>/dev/null || true`
-3. `docker compose up -d --build`
+2. `docker compose up -d --build`
 
-Caddy issues HTTPS automatically and proxies only `https://<DOMAIN>/<MCP_SECRET>/mcp` to this server (plus the optional `/fitdays/mcp` route to the FitDays MCP if it is attached to `mcp-edge`) — everything else gets 404. The secret path is the access control, since remote MCP connectors can't send auth headers. Guard the URL like a password. The image is a static Go binary serving stateless Streamable HTTP natively (no gateway, no per-session processes), so memory stays flat no matter how many prompts hit it.
+Caddy issues HTTPS automatically and proxies only `https://<DOMAIN>/<MCP_SECRET>/fatsecret/mcp` to this server — everything else gets 404. The secret path is the access control, since remote MCP connectors can't send auth headers. Guard the URL like a password. The image is a static Go binary serving stateless Streamable HTTP natively (no gateway, no per-session processes), so memory stays flat no matter how many prompts hit it.
 
 Profile tokens persist in `./data`, so `setup_credentials` and favorites survive restarts and rebuilds.
+
+### Shared HTTPS edge
+
+If ports 80/443 already belong to another reverse proxy on the same VPS, do not
+start this repository's Caddy. Use `docker-compose.edge.yml`: it starts only
+the MCP container, attaches it to the external `mcp-edge` network as
+`fatsecret`, and publishes no host ports.
+
+The edge proxy must join `mcp-edge` and route
+`/<MCP_SECRET>/fatsecret/*` to `fatsecret:8000`. Create the network once:
+
+```bash
+docker network create mcp-edge
+```
+
+Then deploy in shared mode:
+
+```bash
+SHARED_PROXY=1 VPS_SSH=user@host VPS_DIR=/opt/fatsecret-mcp-go ./scripts/deploy.sh
+```
+
+The public endpoint is `https://<DOMAIN>/<MCP_SECRET>/fatsecret/mcp`.
+The default `docker-compose.yml` still includes Caddy, so the repository
+remains a standalone deployment; `docker-compose.edge.yml` is only for
+co-hosted mode.
 
 ### 👨‍👩‍👧 Multi-user (household)
 
@@ -336,7 +360,7 @@ Single source of truth is this repo — never edit code on the server. The serve
 VPS_SSH=user@host VPS_DIR=/opt/fatsecret-mcp-go ./scripts/deploy.sh
 ```
 
-This pushes the current branch, then on the server pulls it, rebuilds and restarts (`docker compose`, or legacy `docker-compose` if v2 is missing). Export `VPS_SSH`/`VPS_DIR` in your shell rc to run bare `./scripts/deploy.sh`. On a tiny VPS: `docker builder prune -af` if a build runs out of disk, add swap if the build OOMs.
+This pushes the current branch, then on the server pulls it, rebuilds and restarts (`docker compose`, or legacy `docker-compose` if v2 is missing). For a shared edge use `SHARED_PROXY=1`; `SYNC_ENV=1` copies `.env` on the first deploy. Export `VPS_SSH`/`VPS_DIR` in your shell rc to run bare `./scripts/deploy.sh`. On a tiny VPS: `docker builder prune -af` if a build runs out of disk, add swap if the build OOMs.
 
 ## 🔧 Development
 
