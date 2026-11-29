@@ -1,22 +1,23 @@
 services:
-  mcp:
+  fatsecret:
     build: .
     image: fatsecret-mcp:latest
     env_file: .env
+    environment:
+      PORT: "8000"
     volumes:
       - ./data:/home/app/.fatsecret-mcp
+    labels:
+      caddy: "{$$DOMAIN}"
+      caddy.handle_path: "/{$$MCP_SECRET}/fatsecret/*"
+      caddy.handle_path.0_reverse_proxy: "{{upstreams 8000}}"
+    expose:
+      - "8000"
+    networks:
+      - mcp-edge
     restart: unless-stopped
 
-  caddy:
-    image: caddy:2
-    env_file: .env
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-    restart: unless-stopped
-
-volumes:
-  caddy_data:
+networks:
+  mcp-edge:
+    external: true
+    name: mcp-edge

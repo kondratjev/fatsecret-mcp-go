@@ -308,43 +308,18 @@ FATSECRET_CLIENT_ID='...' FATSECRET_CLIENT_SECRET='...' FATSECRET_CONSUMER_SECRE
 
 ## 🌍 Self-Hosted Server (Docker)
 
-Run the server on your own machine or VPS and connect remote clients (Claude.ai, ChatGPT connectors) over HTTPS.
+Run the server on a VPS and connect remote clients (Claude.ai, ChatGPT connectors) over HTTPS. Caddy is not part of this repository: the container joins the external `mcp-edge` network and declares its route with Docker labels. The `mcp-edge` repository owns TLS and discovers the route automatically.
 
-1. Copy `.env.example` to `.env` and fill it in:
-   - `FATSECRET_CLIENT_ID`, `FATSECRET_CLIENT_SECRET`, `FATSECRET_CONSUMER_SECRET`
-   - `TZ` — time zone for the default diary "today" (e.g. `Europe/Moscow`)
-   - `DOMAIN` — public host name (an IP works too, e.g. `203-0-113-5.sslip.io`)
-   - `MCP_SECRET` — long random string: `openssl rand -hex 24`
-2. `docker compose up -d --build`
-
-Caddy issues HTTPS automatically and proxies only `https://<DOMAIN>/<MCP_SECRET>/fatsecret/mcp` to this server — everything else gets 404. The secret path is the access control, since remote MCP connectors can't send auth headers. Guard the URL like a password. The image is a static Go binary serving stateless Streamable HTTP natively (no gateway, no per-session processes), so memory stays flat no matter how many prompts hit it.
+1. Copy `.env.example` to `.env` and fill in `FATSECRET_CLIENT_ID`, `FATSECRET_CLIENT_SECRET`, `FATSECRET_CONSUMER_SECRET` and `TZ` (time zone for the default diary "today", e.g. `Europe/Moscow`). `DOMAIN` and `MCP_SECRET` live in the edge `.env`.
+2. Create the shared network once:
+   ```bash
+   docker network create mcp-edge
+   ```
+3. Deploy the `mcp-edge` stack, then deploy this server. The edge discovers the labels and reloads itself.
+4. Connect remote clients to `https://<DOMAIN>/<MCP_SECRET>/fatsecret/mcp`. Every other path returns 404; remote MCP connectors cannot send auth headers, so guard the secret URL like a password.
+5. The image is a static Go binary serving stateless Streamable HTTP natively (no gateway, no per-session processes), so memory stays flat no matter how many prompts hit it.
 
 Profile tokens persist in `./data`, so `setup_credentials` and favorites survive restarts and rebuilds.
-
-### Shared HTTPS edge
-
-If ports 80/443 already belong to another reverse proxy on the same VPS, do not
-start this repository's Caddy. Use `docker-compose.edge.yml`: it starts only
-the MCP container, attaches it to the external `mcp-edge` network as
-`fatsecret`, and publishes no host ports.
-
-The edge proxy must join `mcp-edge` and route
-`/<MCP_SECRET>/fatsecret/*` to `fatsecret:8000`. Create the network once:
-
-```bash
-docker network create mcp-edge
-```
-
-Then deploy in shared mode:
-
-```bash
-SHARED_PROXY=1 VPS_SSH=user@host VPS_DIR=/opt/fatsecret-mcp-go ./scripts/deploy.sh
-```
-
-The public endpoint is `https://<DOMAIN>/<MCP_SECRET>/fatsecret/mcp`.
-The default `docker-compose.yml` still includes Caddy, so the repository
-remains a standalone deployment; `docker-compose.edge.yml` is only for
-co-hosted mode.
 
 ### 👨‍👩‍👧 Multi-user (household)
 
@@ -360,7 +335,7 @@ Single source of truth is this repo — never edit code on the server. The serve
 VPS_SSH=user@host VPS_DIR=/opt/fatsecret-mcp-go ./scripts/deploy.sh
 ```
 
-This pushes the current branch, then on the server pulls it, rebuilds and restarts (`docker compose`, or legacy `docker-compose` if v2 is missing). For a shared edge use `SHARED_PROXY=1`; `SYNC_ENV=1` copies `.env` on the first deploy. Export `VPS_SSH`/`VPS_DIR` in your shell rc to run bare `./scripts/deploy.sh`. On a tiny VPS: `docker builder prune -af` if a build runs out of disk, add swap if the build OOMs.
+This pushes the current branch, then on the server pulls it, rebuilds and restarts (`docker compose`, or legacy `docker-compose` if v2 is missing). `SYNC_ENV=1` copies `.env` on the first deploy. Export `VPS_SSH`/`VPS_DIR` in your shell rc to run bare `./scripts/deploy.sh`. On a tiny VPS: `docker builder prune -af` if a build runs out of disk, add swap if the build OOMs.
 
 ## 🔧 Development
 
@@ -375,7 +350,7 @@ This pushes the current branch, then on the server pulls it, rebuilds and restar
 │   ├── platform/       # dates, servings, scope-14 detection, search trimming
 │   └── tools/          # 56 tool definitions + handlers
 ├── Dockerfile
-└── docker-compose.yml  # mcp + Caddy (HTTPS, secret path)
+└── docker-compose.yml  # MCP on the shared mcp-edge network
 ```
 
 ```bash
