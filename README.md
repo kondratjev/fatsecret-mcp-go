@@ -308,18 +308,34 @@ FATSECRET_CLIENT_ID='...' FATSECRET_CLIENT_SECRET='...' FATSECRET_CONSUMER_SECRE
 
 ## 🌍 Self-Hosted Server (Docker)
 
-Run the server on a VPS and connect remote clients (Claude.ai, ChatGPT connectors) over HTTPS. Caddy is not part of this repository: the container joins the external `mcp-edge` network and declares its route with Docker labels. The `mcp-edge` repository owns TLS and discovers the route automatically.
+HTTPS is handled by the shared [mcp-edge](https://github.com/kondratjev/mcp-edge)
+repository. This repo has no Caddy config: the container joins the `mcp-edge`
+network and advertises `/<MCP_SECRET>/fatsecret/*` through Docker labels.
 
-1. Copy `.env.example` to `.env` and fill in `FATSECRET_CLIENT_ID`, `FATSECRET_CLIENT_SECRET`, `FATSECRET_CONSUMER_SECRET` and `TZ` (time zone for the default diary "today", e.g. `Europe/Moscow`). `DOMAIN` and `MCP_SECRET` live in the edge `.env`.
-2. Create the shared network once:
-   ```bash
-   docker network create mcp-edge
-   ```
-3. Deploy the `mcp-edge` stack, then deploy this server. The edge discovers the labels and reloads itself.
-4. Connect remote clients to `https://<DOMAIN>/<MCP_SECRET>/fatsecret/mcp`. Every other path returns 404; remote MCP connectors cannot send auth headers, so guard the secret URL like a password.
-5. The image is a static Go binary serving stateless Streamable HTTP natively (no gateway, no per-session processes), so memory stays flat no matter how many prompts hit it.
+One-time edge setup from this machine (point DNS at the VPS first):
 
-Profile tokens persist in `./data`, so `setup_credentials` and favorites survive restarts and rebuilds.
+```bash
+git clone https://github.com/kondratjev/mcp-edge.git
+cd mcp-edge
+cp .env.example .env   # set DOMAIN and MCP_SECRET
+SYNC_ENV=1 VPS_SSH=user@host VPS_DIR=/opt/mcp-edge ./scripts/deploy.sh
+```
+
+Then set this server's credentials and deploy it:
+
+```bash
+cp .env.example .env   # FATSECRET_* and TZ
+SYNC_ENV=1 VPS_SSH=user@host VPS_DIR=/opt/fatsecret-mcp-go ./scripts/deploy.sh
+```
+
+Connect remote clients to `https://<DOMAIN>/<MCP_SECRET>/fatsecret/mcp`. Every
+other path returns 404; remote MCP connectors cannot send auth headers, so guard
+the secret URL like a password. Profile tokens persist in `./data`, so
+`setup_credentials` and favorites survive restarts and rebuilds.
+
+The image is a static Go binary serving stateless Streamable HTTP natively (no
+gateway, no per-session processes), so memory stays flat no matter how many
+prompts hit it.
 
 ### 👨‍👩‍👧 Multi-user (household)
 
