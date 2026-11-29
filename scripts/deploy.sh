@@ -13,4 +13,4 @@ git push origin "$BRANCH"
 # git-ignored, so config and tokens survive). --build picks up the actual version.
 # Picks docker compose v2 or legacy docker-compose, whichever exists on the server.
 # DOCKER_BUILDKIT=1: the Dockerfile uses cache mounts, which need BuildKit.
-ssh "$VPS_SSH" "cd '$VPS_DIR' && git fetch origin && git checkout '$BRANCH' && git reset --hard 'origin/$BRANCH' && export DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 && if docker compose version >/dev/null 2>&1; then DC='docker compose'; else DC='docker-compose'; fi && \$DC up -d --build && \$DC ps"
+ssh "$VPS_SSH" "docker network create mcp-edge >/dev/null 2>&1 || true; cd '$VPS_DIR' && git fetch origin && git checkout '$BRANCH' && git reset --hard 'origin/$BRANCH' && export DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 && if docker compose version >/dev/null 2>&1; then DC='docker compose'; else DC='docker-compose'; fi && \$DC up -d --build --remove-orphans && \$DC restart caddy && \$DC ps"
