@@ -59,3 +59,25 @@ func TestDayTotals(t *testing.T) {
 		t.Fatalf("total: %v", total)
 	}
 }
+
+func TestNum(t *testing.T) {
+	tests := []struct {
+		name string
+		in   any
+		want float64
+	}{
+		{name: "value map", in: map[string]any{"value": "12.5"}, want: 12.5},
+		{name: "float", in: 3.5, want: 3.5},
+		{name: "numeric string", in: "7.25", want: 7.25},
+		{name: "bad string", in: "n/a", want: 0},
+		{name: "nil", in: nil, want: 0},
+		{name: "unsupported", in: []any{1}, want: 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Num(tc.in); got != tc.want {
+				t.Fatalf("Num(%v) = %v, want %v", tc.in, got, tc.want)
+			}
+		})
+	}
+}

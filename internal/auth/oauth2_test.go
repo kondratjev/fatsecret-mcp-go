@@ -78,3 +78,42 @@ func TestHasScope(t *testing.T) {
 		t.Fatal("invalid_scope detection wrong")
 	}
 }
+
+func TestRequestOAuth2TokenErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		body    string
+		wantErr string
+	}{
+		{name: "bad json", status: http.StatusOK, body: "not json", wantErr: "OAuth2 token: bad JSON"},
+		{name: "upstream error", status: http.StatusInternalServerError, body: `{"message":"boom"}`, wantErr: "OAuth2 token request failed: 500"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer srv.Close()
+			old := OAuth2TokenURL
+			OAuth2TokenURL = srv.URL
+			t.Cleanup(func() { OAuth2TokenURL = old })
+
+			if _, err := requestOAuth2Token("id", "secret", "basic"); err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("error = %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestDetectOAuth2TokenBasicOnly(t *testing.T) {
+	stubToken(t, map[string]bool{})
+	tok, err := DetectOAuth2Token("id", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tok.Scope != "basic" {
+		t.Fatalf("scope = %q, want basic", tok.Scope)
+	}
+}
