@@ -37,7 +37,7 @@ func handleGetRecipe(s *api.Server, ctx context.Context, req *mcp.CallToolReques
 	return api.ToolResult(data, failed)
 }
 
-func registerRecipeTools(s *api.Server) {
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "search_recipes", Description: "Search recipes with optional filters for calories, macros, prep time, and recipe types.", Annotations: roTools()}, bind(s, handleSearchRecipes))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "get_recipe", Description: "Get detailed recipe information by ID including ingredients, directions, and nutrition.", Annotations: roTools()}, bind(s, handleGetRecipe))
+func (r *registrar) registerRecipeTools() {
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "search_recipes", Description: "Search recipes with optional filters for calories, macros, prep time, and recipe types.", Annotations: roTools()}, bind(r.s, handleSearchRecipes))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "get_recipe", Description: "Get detailed recipe information by ID including ingredients, directions, and nutrition.", Annotations: roTools()}, bind(r.s, handleGetRecipe))
 }

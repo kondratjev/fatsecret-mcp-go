@@ -112,15 +112,15 @@ func handleDeleteSavedMealItem(s *api.Server, ctx context.Context, req *mcp.Call
 	return api.ToolResult(data, failed)
 }
 
-func registerSavedMealTools(s *api.Server) {
+func (r *registrar) registerSavedMealTools() {
 	ro := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
 	const req = " Requires profile auth (check_auth_status first)."
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "get_saved_meals", Description: "Get the user's saved meals, optionally filtered by meal type." + req, Annotations: ro}, bind(s, handleGetSavedMeals))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "create_saved_meal", Description: "Create a new saved meal." + req, Annotations: writeTools(false)}, bindWrite(s, "create_saved_meal", handleCreateSavedMeal, nil))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "edit_saved_meal", Description: "Edit a saved meal name, description, or associated meals." + req, Annotations: writeTools(true)}, bindWrite(s, "edit_saved_meal", handleEditSavedMeal, nil))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "delete_saved_meal", Description: "Delete a saved meal." + req, Annotations: destructiveTools()}, bindWrite(s, "delete_saved_meal", handleDeleteSavedMeal, nil))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "get_saved_meal_items", Description: "Get all food items in a saved meal." + req, Annotations: ro}, bind(s, handleGetSavedMealItems))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "add_saved_meal_item", Description: "Add a food item to a saved meal." + req, Annotations: writeTools(false)}, bindWrite(s, "add_saved_meal_item", handleAddSavedMealItem, nil))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "edit_saved_meal_item", Description: "Edit a food item in a saved meal (name or units). Cannot change serving_id." + req, Annotations: writeTools(true)}, bindWrite(s, "edit_saved_meal_item", handleEditSavedMealItem, nil))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "delete_saved_meal_item", Description: "Remove a food item from a saved meal." + req, Annotations: destructiveTools()}, bindWrite(s, "delete_saved_meal_item", handleDeleteSavedMealItem, nil))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "get_saved_meals", Description: "Get the user's saved meals, optionally filtered by meal type." + req, Annotations: ro}, bind(r.s, handleGetSavedMeals))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "create_saved_meal", Description: "Create a new saved meal." + req, Annotations: writeTools(false)}, bindWrite(r, "create_saved_meal", handleCreateSavedMeal, nil))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "edit_saved_meal", Description: "Edit a saved meal name, description, or associated meals." + req, Annotations: writeTools(true)}, bindWrite(r, "edit_saved_meal", handleEditSavedMeal, nil))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "delete_saved_meal", Description: "Delete a saved meal." + req, Annotations: destructiveTools()}, bindWrite(r, "delete_saved_meal", handleDeleteSavedMeal, nil))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "get_saved_meal_items", Description: "Get all food items in a saved meal." + req, Annotations: ro}, bind(r.s, handleGetSavedMealItems))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "add_saved_meal_item", Description: "Add a food item to a saved meal." + req, Annotations: writeTools(false)}, bindWrite(r, "add_saved_meal_item", handleAddSavedMealItem, nil))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "edit_saved_meal_item", Description: "Edit a food item in a saved meal (name or units). Cannot change serving_id." + req, Annotations: writeTools(true)}, bindWrite(r, "edit_saved_meal_item", handleEditSavedMealItem, nil))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "delete_saved_meal_item", Description: "Remove a food item from a saved meal." + req, Annotations: destructiveTools()}, bindWrite(r, "delete_saved_meal_item", handleDeleteSavedMealItem, nil))
 }

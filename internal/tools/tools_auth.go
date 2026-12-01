@@ -97,9 +97,9 @@ func handleCompleteAuth(s *api.Server, ctx context.Context, req *mcp.CallToolReq
 	}, false)
 }
 
-func registerAuthTools(s *api.Server) {
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "check_auth_status", Description: "Check if API credentials and profile authentication are configured. Call this first to understand what setup is needed.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}}, bind(s, handleCheckAuthStatus))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "setup_credentials", Description: "Configure FatSecret API credentials. Get them at https://platform.fatsecret.com/ → My Account → API Keys. Saves to persistent config file.", Annotations: writeTools(true)}, bind(s, handleSetupCredentials))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "start_auth", Description: "Start the OAuth 1.0 authorization flow for profile access. Returns an authorization URL the user must visit. Requires API credentials (setup_credentials first).", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: false}}, bind(s, handleStartAuth))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "complete_auth", Description: "Complete the OAuth 1.0 flow with the verifier code from the authorization page.", Annotations: writeTools(false)}, bind(s, handleCompleteAuth))
+func (r *registrar) registerAuthTools() {
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "check_auth_status", Description: "Check if API credentials and profile authentication are configured. Call this first to understand what setup is needed.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}}, bind(r.s, handleCheckAuthStatus))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "setup_credentials", Description: "Configure FatSecret API credentials. Get them at https://platform.fatsecret.com/ → My Account → API Keys. Saves to persistent config file.", Annotations: writeTools(true)}, bind(r.s, handleSetupCredentials))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "start_auth", Description: "Start the OAuth 1.0 authorization flow for profile access. Returns an authorization URL the user must visit. Requires API credentials (setup_credentials first).", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: false}}, bind(r.s, handleStartAuth))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "complete_auth", Description: "Complete the OAuth 1.0 flow with the verifier code from the authorization page.", Annotations: writeTools(false)}, bind(r.s, handleCompleteAuth))
 }

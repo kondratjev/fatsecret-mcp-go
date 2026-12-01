@@ -25,9 +25,25 @@ import (
 const draftTTL = 30 * time.Minute
 const maxDrafts = 100
 
-// requireConfirm is read once at startup: direct writes are disabled and
-// every mutation must go through prepare_call + confirm_draft.
-var requireConfirm = os.Getenv("FATSECRET_REQUIRE_CONFIRM") == "1"
+// registrar owns the write tools and staged drafts of a single server, so
+// servers in the same process never see each other's drafts. requireConfirm
+// is read once at startup: direct writes are disabled and every mutation
+// must go through prepare_call + confirm_draft.
+type registrar struct {
+	s              *api.Server
+	writes         map[string]writeDef
+	drafts         *draftStore
+	requireConfirm bool
+}
+
+func newRegistrar(s *api.Server) *registrar {
+	return &registrar{
+		s:              s,
+		writes:         map[string]writeDef{},
+		drafts:         newDraftStore(),
+		requireConfirm: os.Getenv("FATSECRET_REQUIRE_CONFIRM") == "1",
+	}
+}
 
 // writeDef is a registered write tool: decode args, build a preview (reads
 // only), and return the deferred execution.
@@ -35,12 +51,10 @@ type writeDef struct {
 	prepare func(s *api.Server, ctx context.Context, raw json.RawMessage) (string, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, any, error), error)
 }
 
-var writeDefs = map[string]writeDef{}
-
 // addWrite registers a write tool for the draft ceremony. pv may be nil, in
 // which case the preview is the compacted arguments.
-func addWrite[In any, Out any](name string, h func(*api.Server, context.Context, *mcp.CallToolRequest, In) (*mcp.CallToolResult, Out, error), pv func(*api.Server, context.Context, In) (string, error)) {
-	writeDefs[name] = writeDef{
+func addWrite[In any, Out any](r *registrar, name string, h func(*api.Server, context.Context, *mcp.CallToolRequest, In) (*mcp.CallToolResult, Out, error), pv func(*api.Server, context.Context, In) (string, error)) {
+	r.writes[name] = writeDef{
 		prepare: func(s *api.Server, ctx context.Context, raw json.RawMessage) (string, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, any, error), error) {
 			var in In
 			if err := json.Unmarshal(raw, &in); err != nil {
@@ -72,15 +86,15 @@ func addWrite[In any, Out any](name string, h func(*api.Server, context.Context,
 
 // bindWrite is bind for write tools: it registers the tool in the draft
 // ceremony and, when FATSECRET_REQUIRE_CONFIRM=1, refuses direct execution.
-func bindWrite[In any, Out any](s *api.Server, name string, h func(*api.Server, context.Context, *mcp.CallToolRequest, In) (*mcp.CallToolResult, Out, error), pv func(*api.Server, context.Context, In) (string, error)) func(context.Context, *mcp.CallToolRequest, In) (*mcp.CallToolResult, Out, error) {
-	addWrite(name, h, pv)
+func bindWrite[In any, Out any](r *registrar, name string, h func(*api.Server, context.Context, *mcp.CallToolRequest, In) (*mcp.CallToolResult, Out, error), pv func(*api.Server, context.Context, In) (string, error)) func(context.Context, *mcp.CallToolRequest, In) (*mcp.CallToolResult, Out, error) {
+	addWrite(r, name, h, pv)
 	return func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
-		if requireConfirm {
+		if r.requireConfirm {
 			var zero Out
 			res, _, _ := api.ToolResult(map[string]any{"error": map[string]any{"message": "writes require confirmation: stage this call with prepare_call first (FATSECRET_REQUIRE_CONFIRM=1)"}}, true)
 			return res, zero, nil
 		}
-		return h(s, ctx, req, in)
+		return h(r.s, ctx, req, in)
 	}
 }
 
@@ -97,8 +111,6 @@ type draftStore struct {
 }
 
 func newDraftStore() *draftStore { return &draftStore{drafts: map[string]draft{}} }
-
-var drafts = newDraftStore()
 
 func draftID() string {
 	var b [16]byte
@@ -156,8 +168,8 @@ type confirmDraftInput struct {
 	DraftID string `json:"draft_id" jsonschema:"Draft ID returned by prepare_call"`
 }
 
-func handlePrepareCall(s *api.Server, ctx context.Context, req *mcp.CallToolRequest, in prepareCallInput) (*mcp.CallToolResult, any, error) {
-	def, ok := writeDefs[in.Tool]
+func (r *registrar) handlePrepareCall(ctx context.Context, req *mcp.CallToolRequest, in prepareCallInput) (*mcp.CallToolResult, any, error) {
+	def, ok := r.writes[in.Tool]
 	if !ok {
 		return api.ToolResult(map[string]any{"error": map[string]any{"message": "unknown write tool " + in.Tool + ": reads never need drafts"}}, true)
 	}
@@ -165,11 +177,11 @@ func handlePrepareCall(s *api.Server, ctx context.Context, req *mcp.CallToolRequ
 	if err != nil {
 		return api.ToolResult(map[string]any{"error": map[string]any{"message": err.Error()}}, true)
 	}
-	preview, exec, err := def.prepare(s, ctx, raw)
+	preview, exec, err := def.prepare(r.s, ctx, raw)
 	if err != nil {
 		return api.ToolResult(map[string]any{"error": map[string]any{"message": err.Error()}}, true)
 	}
-	id := drafts.stage(in.Tool, preview, exec)
+	id := r.drafts.stage(in.Tool, preview, exec)
 	return api.ToolResult(map[string]any{
 		"draft_id":   id,
 		"tool":       in.Tool,
@@ -178,15 +190,15 @@ func handlePrepareCall(s *api.Server, ctx context.Context, req *mcp.CallToolRequ
 	}, false)
 }
 
-func handleConfirmDraft(_ *api.Server, ctx context.Context, req *mcp.CallToolRequest, in confirmDraftInput) (*mcp.CallToolResult, any, error) {
-	d, ok := drafts.take(in.DraftID)
+func (r *registrar) handleConfirmDraft(ctx context.Context, req *mcp.CallToolRequest, in confirmDraftInput) (*mcp.CallToolResult, any, error) {
+	d, ok := r.drafts.take(in.DraftID)
 	if !ok {
 		return api.ToolResult(map[string]any{"error": map[string]any{"message": "unknown or expired draft: stage it again with prepare_call"}}, true)
 	}
 	return d.exec(ctx, req)
 }
 
-func registerDraftTools(s *api.Server) {
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "prepare_call", Description: "Stage a write (any diary, favorites, saved meal, weight, exercise, profile or feedback tool) as a single-use draft: arguments are validated and a human-readable preview is returned. Nothing is written. Drafts expire after 30 minutes. Use before risky writes so the user can review first.", Annotations: writeTools(false)}, bind(s, handlePrepareCall))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "confirm_draft", Description: "Execute a draft staged by prepare_call. Single-use: a draft_id works once.", Annotations: writeTools(false)}, bind(s, handleConfirmDraft))
+func (r *registrar) registerDraftTools() {
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "prepare_call", Description: "Stage a write (any diary, favorites, saved meal, weight, exercise, profile or feedback tool) as a single-use draft: arguments are validated and a human-readable preview is returned. Nothing is written. Drafts expire after 30 minutes. Use before risky writes so the user can review first.", Annotations: writeTools(false)}, r.handlePrepareCall)
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "confirm_draft", Description: "Execute a draft staged by prepare_call. Single-use: a draft_id works once.", Annotations: writeTools(false)}, r.handleConfirmDraft)
 }

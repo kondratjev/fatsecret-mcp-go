@@ -123,7 +123,7 @@ func handleRecognizeFoodImage(s *api.Server, ctx context.Context, req *mcp.CallT
 	return api.ToolResult(data, failed)
 }
 
-func registerRecognitionTools(s *api.Server) {
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "parse_food_text", Description: "Turn a free-text meal description (2 eggs and a slice of toast) into matched FatSecret foods with suggested servings and nutrition, ready for create_food_entry. Paid NLP add-on (nlp scope).", Annotations: roTools()}, bind(s, handleParseFoodText))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "recognize_food_image", Description: "Recognize foods in a meal photo and match them to FatSecret foods with suggested servings and nutrition, ready for create_food_entry. Pass image_path (local file) or image_b64. Paid image recognition add-on (image-recognition scope).", Annotations: roTools()}, bind(s, handleRecognizeFoodImage))
+func (r *registrar) registerRecognitionTools() {
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "parse_food_text", Description: "Turn a free-text meal description (2 eggs and a slice of toast) into matched FatSecret foods with suggested servings and nutrition, ready for create_food_entry. Paid NLP add-on (nlp scope).", Annotations: roTools()}, bind(r.s, handleParseFoodText))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "recognize_food_image", Description: "Recognize foods in a meal photo and match them to FatSecret foods with suggested servings and nutrition, ready for create_food_entry. Pass image_path (local file) or image_b64. Paid image recognition add-on (image-recognition scope).", Annotations: roTools()}, bind(r.s, handleRecognizeFoodImage))
 }

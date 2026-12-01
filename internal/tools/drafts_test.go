@@ -17,8 +17,9 @@ func testEchoHandler(_ *api.Server, _ context.Context, _ *mcp.CallToolRequest, i
 }
 
 func TestDraftRoundTrip(t *testing.T) {
-	addWrite("test_write", testEchoHandler, nil)
-	def := writeDefs["test_write"]
+	r := newRegistrar(nil)
+	addWrite(r, "test_write", testEchoHandler, nil)
+	def := r.writes["test_write"]
 	raw, _ := json.Marshal(map[string]any{"x": 1})
 	preview, exec, err := def.prepare(nil, context.Background(), raw)
 	if err != nil {
@@ -53,18 +54,34 @@ func TestDraftSingleUseAndExpiry(t *testing.T) {
 	}
 }
 
+func TestDraftStoresAreIsolated(t *testing.T) {
+	a := newRegistrar(nil)
+	b := newRegistrar(nil)
+	addWrite(a, "only_a", testEchoHandler, nil)
+	if _, ok := b.writes["only_a"]; ok {
+		t.Fatal("write definitions must not leak between registrars")
+	}
+	id := a.drafts.stage("only_a", "p", nil)
+	if _, ok := b.drafts.take(id); ok {
+		t.Fatal("drafts must not leak between registrars")
+	}
+	if _, ok := a.drafts.take(id); !ok {
+		t.Fatal("a draft staged on one registrar must be confirmable there")
+	}
+}
+
 func TestPrepareUnknownTool(t *testing.T) {
-	res, _, _ := handlePrepareCall(nil, context.Background(), nil, prepareCallInput{Tool: "get_food"})
+	r := newRegistrar(nil)
+	res, _, _ := r.handlePrepareCall(context.Background(), nil, prepareCallInput{Tool: "get_food"})
 	if !res.IsError {
 		t.Fatal("reads must not be stageable")
 	}
 }
 
 func TestRequireConfirmGate(t *testing.T) {
-	old := requireConfirm
-	requireConfirm = true
-	defer func() { requireConfirm = old }()
-	h := bindWrite(nil, "test_gated", testEchoHandler, nil)
+	r := newRegistrar(nil)
+	r.requireConfirm = true
+	h := bindWrite(r, "test_gated", testEchoHandler, nil)
 	res, _, _ := h(context.Background(), nil, map[string]any{})
 	if !res.IsError {
 		t.Fatal("gated write should refuse direct execution")
@@ -72,5 +89,21 @@ func TestRequireConfirmGate(t *testing.T) {
 	text, _ := json.Marshal(res.Content)
 	if !strings.Contains(string(text), "prepare_call") {
 		t.Fatalf("refusal should point at prepare_call, got %s", text)
+	}
+}
+
+func TestRequireConfirmIsPerRegistrar(t *testing.T) {
+	open := newRegistrar(nil)
+	open.requireConfirm = false
+	gated := newRegistrar(nil)
+	gated.requireConfirm = true
+
+	direct := bindWrite(open, "test_open", testEchoHandler, nil)
+	if res, _, _ := direct(context.Background(), nil, map[string]any{"x": 1}); res.IsError {
+		t.Fatal("registrar without requireConfirm must allow direct writes")
+	}
+	blocked := bindWrite(gated, "test_blocked", testEchoHandler, nil)
+	if res, _, _ := blocked(context.Background(), nil, map[string]any{"x": 1}); !res.IsError {
+		t.Fatal("registrar with requireConfirm must refuse direct writes")
 	}
 }

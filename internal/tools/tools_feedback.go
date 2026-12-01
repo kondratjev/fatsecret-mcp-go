@@ -59,6 +59,6 @@ func handleCreateFoodFeedback(s *api.Server, ctx context.Context, req *mcp.CallT
 	return api.ToolResult(data, failed)
 }
 
-func registerFeedbackTools(s *api.Server) {
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "create_food_feedback", Description: "Report wrong food/brand names, nutrition facts, missing servings or unknown barcodes. Returns signed upload URLs for evidence photos. Paid feedback add-on.", Annotations: writeTools(true)}, bindWrite(s, "create_food_feedback", handleCreateFoodFeedback, nil))
+func (r *registrar) registerFeedbackTools() {
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "create_food_feedback", Description: "Report wrong food/brand names, nutrition facts, missing servings or unknown barcodes. Returns signed upload URLs for evidence photos. Paid feedback add-on.", Annotations: writeTools(true)}, bindWrite(r, "create_food_feedback", handleCreateFoodFeedback, nil))
 }

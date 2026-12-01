@@ -128,9 +128,9 @@ func destructiveTools() *mcp.ToolAnnotations {
 	return &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: &t, IdempotentHint: true}
 }
 
-func registerPublicFoodTools(s *api.Server) {
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "search_foods", Description: "Search the FatSecret food database. Returns food names and servings with calories and macros (use get_food for micronutrients). On the Basic plan only search_expression, page_number and max_results (max 50) are used.", Annotations: roTools()}, bind(s, handleSearchFoods))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "get_food", Description: "Get detailed nutritional information for a specific food by ID. Returns servings, calories, macros, and micronutrients.", Annotations: roTools()}, bind(s, handleGetFood))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "find_food_by_barcode", Description: "Find food by barcode (GTIN-13). UPC-A, EAN-13 and EAN-8 supported. Needs the barcode scope (Premier).", Annotations: roTools()}, bind(s, handleFindFoodByBarcode))
-	mcp.AddTool(s.MCP(), &mcp.Tool{Name: "autocomplete_foods", Description: "Get autocomplete suggestions for a partial food search expression. Premier exclusive.", Annotations: roTools()}, bind(s, handleAutocompleteFoods))
+func (r *registrar) registerPublicFoodTools() {
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "search_foods", Description: "Search the FatSecret food database. Returns food names and servings with calories and macros (use get_food for micronutrients). On the Basic plan only search_expression, page_number and max_results (max 50) are used.", Annotations: roTools()}, bind(r.s, handleSearchFoods))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "get_food", Description: "Get detailed nutritional information for a specific food by ID. Returns servings, calories, macros, and micronutrients.", Annotations: roTools()}, bind(r.s, handleGetFood))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "find_food_by_barcode", Description: "Find food by barcode (GTIN-13). UPC-A, EAN-13 and EAN-8 supported. Needs the barcode scope (Premier).", Annotations: roTools()}, bind(r.s, handleFindFoodByBarcode))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "autocomplete_foods", Description: "Get autocomplete suggestions for a partial food search expression. Premier exclusive.", Annotations: roTools()}, bind(r.s, handleAutocompleteFoods))
 }
