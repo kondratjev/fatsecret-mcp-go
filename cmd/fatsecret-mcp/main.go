@@ -32,7 +32,15 @@ const instructions = `FatSecret MCP server provides two levels of access:
    If not, guide them through: start_auth → user visits URL and authorizes → complete_auth with verifier PIN.
    All credentials and tokens persist across sessions in ~/.fatsecret-mcp/config.json.
    Household: over HTTP, the X-MCP-User header selects the member (each authorizes
-   separately); stdio always uses the default member.`
+   separately); stdio always uses the default member.
+
+4. FOOD WORKFLOW: Search before you create. Before create_food, call search_foods
+   with the food name and reuse an existing food_id when a match exists; create only
+   when nothing similar exists, and say which existing food you reused otherwise.
+   Present food results in one fixed structure, a markdown table:
+   | food_id | food | serving | kcal | protein | fat | carbs |
+   with one row per item and a TOTAL row for day or meal totals. Keep the same
+   columns for every food answer.`
 
 func buildServer() *api.Server {
 	ms := mcp.NewServer(&mcp.Implementation{Name: "fatsecret-mcp", Version: version}, &mcp.ServerOptions{

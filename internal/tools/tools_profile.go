@@ -48,7 +48,7 @@ func handleGetProfileAuth(s *api.Server, ctx context.Context, req *mcp.CallToolR
 func (r *registrar) registerProfileTools() {
 	const req = " Requires profile auth (check_auth_status first)."
 	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "get_profile", Description: "Get profile status information for the authenticated user." + req, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}}, bind(r.s, handleGetProfile))
-	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "create_food", Description: "Create a custom food with nutrition info. Premier exclusive." + req, Annotations: writeTools(false)}, bindWrite(r, "create_food", handleCreateFood, nil))
+	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "create_food", Description: "Create a custom food with nutrition info. Search the food database first and reuse an existing food; create only when nothing similar exists. Premier exclusive." + req, Annotations: writeTools(false)}, bindWrite(r, "create_food", handleCreateFood, nil))
 	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "create_profile", Description: "Create a detached profile for your own user ID. Returns auth_token/auth_secret to store — it does NOT switch this server to the new profile." + req, Annotations: writeTools(false)}, bindWrite(r, "create_profile", handleCreateProfile, nil))
 	mcp.AddTool(r.s.MCP(), &mcp.Tool{Name: "get_profile_auth", Description: "Get auth_token/auth_secret for a detached profile by your own user ID." + req, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}}, bind(r.s, handleGetProfileAuth))
 }
